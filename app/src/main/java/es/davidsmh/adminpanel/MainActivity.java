@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private static final String COOKIE_NAME = "_oauth2_proxy_admin";
 
     private WebView web;
+    private String pendingUrl;   // enlace recibido (App Link) que se abre en cuanto haya sesion
     private LinearLayout loginView;
     private Button loginBtn;
     private TextView status;
@@ -62,11 +63,30 @@ public class MainActivity extends Activity {
         setupWebView();
         if (b == null) Updater.check(this);
 
-        if (b != null) web.restoreState(b);
+        String link = deepLink(getIntent());
+        if (b != null && link == null) web.restoreState(b);
         else if (hasSession()) {
             showLoading("Entrando…");
-            web.loadUrl(PANEL_URL);
-        } else showLogin(null);
+            web.loadUrl(link != null ? link : PANEL_URL);
+        } else { pendingUrl = link; showLogin(null); }
+    }
+
+    /** URL del panel recibida por un App Link (p. ej. un boton de un email de avisos), o null. */
+    private String deepLink(Intent i) {
+        Uri d = i == null ? null : i.getData();
+        if (d == null || !"https".equals(d.getScheme()) || !PANEL_HOST.equals(d.getHost())) return null;
+        String p = d.getPath() == null ? "" : d.getPath();
+        return p.startsWith("/oauth2") || p.startsWith("/.well-known") ? PANEL_URL : d.toString();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {   // la app ya estaba abierta (singleTask) y llega otro enlace
+        super.onNewIntent(i);
+        setIntent(i);
+        String link = deepLink(i);
+        if (link == null) return;
+        if (hasSession()) { web.loadUrl(link); revealWeb(); }
+        else { pendingUrl = link; showLogin(null); }
     }
 
     private LinearLayout buildLogin() {
@@ -160,7 +180,10 @@ public class MainActivity extends Activity {
                 CookieManager.getInstance().flush();
                 Uri u = Uri.parse(url);
                 String p = u.getPath() == null ? "" : u.getPath();
-                if (PANEL_HOST.equals(u.getHost()) && !p.startsWith("/oauth2") && hasSession()) revealWeb();
+                if (PANEL_HOST.equals(u.getHost()) && !p.startsWith("/oauth2") && hasSession()) {
+                    if (pendingUrl != null) { String go = pendingUrl; pendingUrl = null; v.loadUrl(go); }   // tras el login, abrir el enlace pendiente
+                    revealWeb();
+                }
             }
 
             @Override
