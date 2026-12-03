@@ -1,5 +1,8 @@
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+    <!-- Tema CLARO por defecto y OSCURO en values-night: con targetSdk 33+ el WebView no informa a la web del modo del
+         sistema, sino del tema de la app (isLightTheme). Así el «Auto» del panel (prefers-color-scheme) sigue al móvil.
+         Antes era siempre Theme.Material (oscuro) y la web veía «oscuro» aunque el móvil estuviera en claro. -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
