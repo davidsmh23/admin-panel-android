@@ -27,6 +27,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="admin.davidsmh.es" />
             </intent-filter>
+            <!-- vuelta del inicio de sesión en Chrome (AppLogin): adminpanel://auth?code=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="adminpanel" android:host="auth" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private static final String PANEL_HOST = "admin.davidsmh.es";
     private static final String ID_HOST = "id.davidsmh.es";
     private static final String PANEL_URL = "https://" + PANEL_HOST + "/";
-    private static final String SIGN_IN_URL = PANEL_URL + "oauth2/sign_in?rd=%2F";
+    private static final String LOGIN_SCHEME = "adminpanel";   // vuelta del login en Chrome: adminpanel://auth?code=…
     private static final String COOKIE_NAME = "_oauth2_proxy_admin";
 
     private WebView web;
@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
         if (b == null) Updater.check(this);
 
         String link = deepLink(getIntent());
+        if (AppLogin.isCallback(getIntent().getData(), LOGIN_SCHEME)) { completeLogin(getIntent().getData()); return; }
         if (b != null && link == null) web.restoreState(b);
         else if (hasSession()) {
             showLoading("Entrando…");
@@ -76,13 +77,14 @@ public class MainActivity extends Activity {
         Uri d = i == null ? null : i.getData();
         if (d == null || !"https".equals(d.getScheme()) || !PANEL_HOST.equals(d.getHost())) return null;
         String p = d.getPath() == null ? "" : d.getPath();
-        return p.startsWith("/oauth2") || p.startsWith("/.well-known") ? PANEL_URL : d.toString();
+        return p.startsWith("/oauth2") || p.startsWith("/.well-known") || p.startsWith("/app/") ? PANEL_URL : d.toString();
     }
 
     @Override
     protected void onNewIntent(Intent i) {   // la app ya estaba abierta (singleTask) y llega otro enlace
         super.onNewIntent(i);
         setIntent(i);
+        if (AppLogin.isCallback(i.getData(), LOGIN_SCHEME)) { completeLogin(i.getData()); return; }
         String link = deepLink(i);
         if (link == null) return;
         if (hasSession()) { web.loadUrl(link); revealWeb(); }
@@ -123,9 +125,10 @@ public class MainActivity extends Activity {
         g.setCornerRadius(dp(12));
         loginBtn.setBackground(g);
         loginBtn.setPadding(dp(24), dp(14), dp(24), dp(14));
+        // Pocket ID se abre en Chrome: dentro del WebView las passkeys no funcionan (ver AppLogin)
         loginBtn.setOnClickListener(v -> {
-            showLoading("Redirigiendo a Pocket ID…");
-            web.loadUrl(SIGN_IN_URL);
+            AppLogin.start(this, "https://" + PANEL_HOST);
+            status.setText("Completa el inicio de sesión en Chrome; volverás aquí solo.");
         });
         l.addView(loginBtn, new LinearLayout.LayoutParams(-1, dp(52)));
 
@@ -163,16 +166,19 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if ("https".equals(u.getScheme()) && (PANEL_HOST.equals(u.getHost()) || ID_HOST.equals(u.getHost())))
-                    return false;
+                String path = u.getPath() == null ? "" : u.getPath();
+                // sesion caducada (oauth2-proxy manda al login): se entra otra vez por Chrome, no en el WebView
+                if (ID_HOST.equals(u.getHost()) || (PANEL_HOST.equals(u.getHost()) && path.startsWith("/oauth2/sign_in"))) {
+                    showLogin("Tu sesión ha caducado. Vuelve a entrar.");
+                    return true;
+                }
+                if ("https".equals(u.getScheme()) && PANEL_HOST.equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
             }
 
             @Override
             public void onPageStarted(WebView v, String url, Bitmap f) {
-                // Pantalla de Pocket ID: mostrar el WebView para que el usuario se autentique.
-                if (ID_HOST.equals(Uri.parse(url).getHost())) revealWeb();
             }
 
             @Override
@@ -192,6 +198,15 @@ public class MainActivity extends Activity {
                     showLogin("No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.");
                 }
             }
+        });
+    }
+
+    /** Vuelta del login en Chrome: canjear el codigo por la sesion y entrar (o abrir el enlace pendiente). */
+    private void completeLogin(Uri data) {
+        showLoading("Entrando…");
+        AppLogin.finish(this, data, "https://" + PANEL_HOST, (ok, msg) -> {
+            if (ok) { String go = pendingUrl != null ? pendingUrl : PANEL_URL; pendingUrl = null; web.loadUrl(go); }
+            else showLogin(msg);
         });
     }
 
