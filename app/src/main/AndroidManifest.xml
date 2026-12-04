@@ -19,13 +19,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- App Links: los enlaces https://admin.davidsmh.es/... (emails de avisos, etc.) abren la app.
-                 Verificado con https://admin.davidsmh.es/.well-known/assetlinks.json -->
+            <!-- App Links: los enlaces https://admin.davidsmh.es/ y /#/... (emails de avisos) abren la app.
+                 Verificado con https://admin.davidsmh.es/.well-known/assetlinks.json.
+                 SOLO la raíz «/»: si cubriera todo el dominio, Android devolvería a la app las URLs del
+                 inicio de sesión en Chrome (/app/handoff, /oauth2/callback) y el login nunca terminaría. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="admin.davidsmh.es" />
+                <data android:scheme="https" android:host="admin.davidsmh.es" android:path="/" />
             </intent-filter>
             <!-- vuelta del inicio de sesión en Chrome (AppLogin): adminpanel://auth?code=… -->
             <intent-filter>
